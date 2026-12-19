@@ -67,8 +67,7 @@
   li i{flex:none;width:8px;height:8px;margin-top:8px;border-radius:4px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
   li b{display:block;font-size:15px}
   li span{font-size:13px;color:var(--dim)}
-  .dots{display:flex;gap:10px;justify-content:center;margin-top:36px}
-  .dots i{width:12px;height:12px;border-radius:6px}
+  .pico{display:block;width:100%;max-width:360px;margin:40px auto 0;aspect-ratio:120/30;image-rendering:pixelated;image-rendering:crisp-edges}
   footer{margin-top:14px;text-align:center;font-size:12px;color:var(--mute);letter-spacing:.2em}
 </style>
 </head>
@@ -123,10 +122,59 @@
     </div>
   </section>
 
-  <div class="dots" aria-hidden="true"><i style="background:#3b9eff;box-shadow:0 0 8px #3b9eff"></i><i style="background:#38d66b;box-shadow:0 0 8px #38d66b"></i><i style="background:#ffc928;box-shadow:0 0 8px #ffc928"></i><i style="background:#ff4b3a;box-shadow:0 0 8px #ff4b3a"></i></div>
+  <canvas class="pico" id="pico" width="120" height="30" aria-hidden="true"></canvas>
   <footer class="en">#2027新春レーザータグっ</footer>
 </div>
 <script>
+/* ページ下のドット絵：2人がピコピコ撃ち合う（ゆっくり・点滅なし。「動きを減らす」設定なら止まった絵） */
+(function(){
+  var cv=document.getElementById("pico"); if(!cv||!cv.getContext) return;
+  var g=cv.getContext("2d"), W=120, H=30;
+  var TEAMS=[["#3b9eff","#ff4b3a"],["#38d66b","#ffc928"],["#3b9eff","#ffc928"],["#38d66b","#ff4b3a"],["#3b9eff","#38d66b"],["#ffc928","#ff4b3a"]];
+  var SPR=[ "..hhhh...", ".hhhhhh..", ".ssssss..", ".sesses..", ".ssssss..", "..bbbb...", ".bbbbbggg", ".bbbbb...", "..bbbb...", "..d..d...", ".dd..dd.." ];
+  var SKIN="#ffd9b3", EYE="#1a1e2a", GUN="#c4cad6", LEG="#2b3040";
+  function px(x,y,c){ g.fillStyle=c; g.fillRect(x,y,1,1); }
+  function hero(x,y,col,flip,blink){
+    for(var r=0;r<SPR.length;r++) for(var c=0;c<9;c++){
+      var ch=SPR[r].charAt(c); if(ch===".") continue;
+      var cc=ch==="h"?col:ch==="b"?col:ch==="s"?SKIN:ch==="e"?(blink?SKIN:EYE):ch==="g"?GUN:LEG;
+      px(flip?x+8-c:x+c, y+r, cc);
+    }
+  }
+  var reduce=false; try{ reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
+  var pair=0, turn=0, shots=0, t=0, beamX=-1, jumpL=0, jumpR=0, hitL=0, hitR=0, dodge=false, wait=10;
+  var LX=12, RX=W-12-9, GY=H-2;
+  function draw(){
+    g.clearRect(0,0,W,H);
+    for(var x=0;x<W;x+=3) px(x,GY+1,"#1a1e2a");
+    var c=TEAMS[pair%TEAMS.length];
+    var yl=GY-10-(jumpL>0?Math.round(Math.sin(Math.PI*jumpL/10)*4):0)+(hitL>0?1:0);
+    var yr=GY-10-(jumpR>0?Math.round(Math.sin(Math.PI*jumpR/10)*4):0)+(hitR>0?1:0);
+    hero(LX-(hitL>0?1:0),yl,c[0],false,(t%40)<2);
+    hero(RX+(hitR>0?1:0),yr,c[1],true,((t+17)%40)<2);
+    if(beamX>=0){
+      var col=turn===0?c[0]:c[1], y=GY-4, dir=turn===0?1:-1;
+      for(var i=0;i<5;i++) px(beamX-dir*i,y,i===0?"#ffffff":col);
+    }
+  }
+  function step(){
+    t++;
+    if(jumpL>0) jumpL--; if(jumpR>0) jumpR--; if(hitL>0) hitL--; if(hitR>0) hitR--;
+    if(wait>0){ wait--; return; }
+    var dir=turn===0?1:-1;
+    if(beamX<0){ beamX=turn===0?LX+9:RX-1; dodge=Math.random()<0.35; return; }
+    beamX+=dir*2;
+    var target=turn===0?RX:LX+8;
+    if(dodge && Math.abs(beamX-target)===14){ if(turn===0) jumpR=10; else jumpL=10; }
+    var arrived=turn===0?beamX>=target:beamX<=target;
+    if(arrived && !dodge){ if(turn===0) hitR=6; else hitL=6; beamX=-1; }
+    if(beamX>W+6||beamX<-6) beamX=-1;
+    if(beamX<0){ turn=1-turn; shots++; wait=14; if(shots%6===0) pair++; }
+  }
+  if(reduce){ beamX=LX+30; draw(); return; }
+  var last=0;
+  (function loop(now){ requestAnimationFrame(loop); if(now-last<70) return; last=now; step(); draw(); })(0);
+})();
 /* Xへの投稿リンク（前回と同じ作り。文面はハッシュタグだけ。iPhoneはXアプリを直接呼ぶ） */
 (function(){
   var TEXT="#2027新春レーザータグっ";
